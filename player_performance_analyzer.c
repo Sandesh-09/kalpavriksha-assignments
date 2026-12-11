@@ -1,3 +1,4 @@
+
 #define Player HeaderPlayer
 #include "Players_data.h"
 #undef Player
@@ -5,8 +6,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <limits.h>
 
 #define MAX_NAME_LENGTH 50
+#define MAX_PLAYER_ID 1000
 #define TEAM_COUNT 10
 #define MAX_PLAYERS_PER_TEAM 50
 #define NO_LIMIT 1000000000
@@ -91,20 +95,43 @@ void clearInputLine(void)
 
 int readInt(const char *prompt, int *value, int min, int max)
 {
+    char input[100];
+    char *end;
+    long number;
+
     printf("%s", prompt);
 
-    if (scanf("%d", value) != 1)
+    if (scanf("%99s", input) != 1)
     {
         clearInputLine();
         printf("Invalid input. Please enter a number.\n");
         return 0;
     }
 
-    if (*value < min || *value > max)
+    if (strlen(input) == sizeof(input) - 1)
+    {
+        clearInputLine();
+        printf("Invalid input. Please enter a valid integer.\n");
+        return 0;
+    }
+
+    errno = 0;
+    number = strtol(input, &end, 10);
+
+    if (errno == ERANGE || end == input || *end != '\0' ||
+        number < INT_MIN || number > INT_MAX)
+    {
+        printf("Invalid input. Please enter a valid integer.\n");
+        return 0;
+    }
+
+    if (number < min || number > max)
     {
         printf("Invalid value.\n");
         return 0;
     }
+
+    *value = (int)number;
     return 1;
 }
 
@@ -165,6 +192,7 @@ float calculatePerformanceIndex(const Player *player)
     {
         return (player->wickets * 2.0f) + (100.0f - player->economyRate);
     }
+
     return battingScore + (player->wickets * 2.0f);
 }
 
@@ -184,6 +212,7 @@ void updateTeamStatistics(Team *team)
             strikeRateTotal += current->data.strikeRate;
             battingPlayerCount++;
         }
+
         current = current->next;
     }
 
@@ -221,6 +250,7 @@ Team *searchTeamById(int teamId)
             high = middle - 1;
         }
     }
+
     return NULL;
 }
 
@@ -240,6 +270,7 @@ Team *readTeam(void)
     {
         printf("Team not found.\n");
     }
+
     return team;
 }
 
@@ -257,9 +288,11 @@ int playerIdExists(int playerId)
             {
                 return 1;
             }
+
             current = current->next;
         }
     }
+
     return 0;
 }
 
@@ -295,6 +328,7 @@ int insertPlayer(Team *team, const Player *player)
     {
         team->playersTail->next = newPlayer;
     }
+
     team->playersTail = newPlayer;
 
     roleHead = &team->roleHeads[player->role];
@@ -313,9 +347,11 @@ int insertPlayer(Team *team, const Player *player)
         {
             current = current->next;
         }
+
         newSortedNode->next = current->next;
         current->next = newSortedNode;
     }
+
     updateTeamStatistics(team);
     return 1;
 }
@@ -411,7 +447,9 @@ void printPlayer(const Player *player, int includeTeam)
     }
 
     printf("%-13s %-7d %-7.1f %-7.1f %-7d %-7.1f %-10.2f\n",
-           roleName(player->role), player->totalRuns, player->battingAverage, player->strikeRate, player->wickets, player->economyRate, player->performanceIndex);
+           roleName(player->role), player->totalRuns, player->battingAverage,
+           player->strikeRate, player->wickets, player->economyRate,
+           player->performanceIndex);
 }
 
 void displayTeamPlayers(void)
@@ -483,8 +521,12 @@ void displayTeamsByStrikeRate(void)
 
     for (i = 0; i < TEAM_COUNT; i++)
     {
-        printf("%-8d %-20s %-15.2f %-15d\n", sortedTeams[i]->teamId, sortedTeams[i]->name, sortedTeams[i]->averageBattingStrikeRate, sortedTeams[i]->totalPlayers);
+        printf("%-8d %-20s %-15.2f %-15d\n",
+               sortedTeams[i]->teamId, sortedTeams[i]->name,
+               sortedTeams[i]->averageBattingStrikeRate,
+               sortedTeams[i]->totalPlayers);
     }
+
     printf("---------------------------------------------------------------\n");
 }
 
@@ -548,6 +590,7 @@ OutputNode *mergeTwoLists(OutputNode *first, OutputNode *second)
             tail->next = second;
             second = second->next;
         }
+
         tail = tail->next;
     }
 
@@ -609,9 +652,11 @@ OutputNode *copyRoleList(SortedNode *source)
         {
             tail->next = newNode;
         }
+
         tail = newNode;
         source = source->next;
     }
+
     return head;
 }
 
@@ -666,7 +711,7 @@ void addPlayer(void)
 
     printf("\nEnter Player Details:\n");
 
-    if (!readInt("Player ID (1-1000): ", &newPlayer.playerId, 1, 1000))
+    if (!readInt("Player ID (1-1000): ", &newPlayer.playerId, 1, MAX_PLAYER_ID))
     {
         return;
     }
